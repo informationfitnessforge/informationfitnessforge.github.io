@@ -305,8 +305,13 @@ $('#addons').addEventListener('click', (e) => {
   renderSummary();
 });
 
-// "Send Word to the Forge" sends the plan and the visitor's message through Web3Forms,
-// which emails it to the Fitness Forge inbox. The access key is meant to be public.
+// "Send Word to the Forge" sends the plan to the send-plan function on Supabase
+// (supabase/functions/send-plan), which emails it to the Fitness Forge inbox and
+// emails first-time clients the link to sign their new-client forms.
+// If Supabase can't be reached, the plan goes through Web3Forms instead, with a
+// note asking the Forge to forward the forms link. The Web3Forms key is meant to be public.
+const SEND_PLAN_URL = 'https://oonmhcgaqirsyugorsde.supabase.co/functions/v1/send-plan';
+const FORMS_LINK = 'https://docuseal.com/d/mrt1gH2r2h9e1A';
 const FORM_KEY = 'b0d8ff2a-e942-4927-a226-f63c8a366a4b';
 const form = $('#send');
 const status = $('#send-status');
@@ -357,28 +362,34 @@ form.addEventListener('submit', async (e) => {
   if (!$('#send-email').checkValidity() || !email) { setStatus('Please add a valid email so the Forgemaster can reply.', true); $('#send-email').focus(); return; }
 
   const about = $('#send-about').value.trim();
-  const message = `${planText()}\n\nA bit about me and my goals:\n${about || '(nothing added)'}`;
+  const plan = planText();
+  const firstTime = isFirstTime();
+  const botcheck = form.querySelector('.trap').checked;
   const button = $('#request');
   button.disabled = true;
   button.textContent = 'Sending…';
   setStatus(STATUS_TEXT);
 
   try {
-    const res = await fetch('https://api.web3forms.com/submit', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        access_key: FORM_KEY,
-        subject: `Forge Interest: ${goal.name}`,
-        from_name: 'Fitness Forge website',
-        name,
-        email,
-        message,
-        botcheck: form.querySelector('.trap').checked,
-      }),
-    });
-    const data = await res.json();
-    if (!data.success) throw new Error(data.message || 'Send failed');
+    let res = null;
+    try {
+      res = await fetch(SEND_PLAN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, goal: goal.name, plan, about, firstTime, botcheck }),
+      });
+    } catch {
+      // Supabase couldn't be reached: use the backup below.
+    }
+    if (res && res.status === 429) {
+      setStatus("You've sent a few plans already. Please wait a little and try again, or <a href=\"/contact/\">send a message</a> instead.", true);
+      return;
+    }
+    if (!res || !res.ok) {
+      // If only the inbox email failed, the client may already have their forms link.
+      const formsSent = res ? (await res.json().catch(() => ({}))).formsSent === true : false;
+      await sendBackup({ name, email, plan, about, firstTime: firstTime && !formsSent, botcheck });
+    }
     $('#sent-email').textContent = email;
     form.hidden = true;
     $('#sent').hidden = false;
@@ -390,6 +401,29 @@ form.addEventListener('submit', async (e) => {
     button.textContent = 'Send Word to the Forge';
   }
 });
+
+// The backup sender: Web3Forms emails the plan to the Fitness Forge inbox. It can't
+// email the client, so for first-time clients it asks the Forge to forward the forms link.
+async function sendBackup({ name, email, plan, about, firstTime, botcheck }) {
+  const formsNote = firstTime
+    ? `First-time client: the forms email did NOT go out. Please forward this link: ${FORMS_LINK}\n\n`
+    : '';
+  const res = await fetch('https://api.web3forms.com/submit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      access_key: FORM_KEY,
+      subject: `Forge Interest: ${goal.name}`,
+      from_name: 'Fitness Forge website',
+      name,
+      email,
+      message: `${formsNote}${plan}\n\nA bit about me and my goals:\n${about || '(nothing added)'}`,
+      botcheck,
+    }),
+  });
+  const data = await res.json();
+  if (!data.success) throw new Error(data.message || 'Send failed');
+}
 
 $('#send-again').addEventListener('click', () => {
   $('#send-about').value = '';

@@ -5,13 +5,23 @@ Static site for Fitness Forge, hosted on GitHub Pages from `main` (repo `informa
 - `index.html`: home page
 - `forge/`, `about/`, `contact/`: the other pages (each repeats the shared header and footer)
 - `testimonials/`: client testimonials; one featured quote for now (`.quote-feature`), switch to the `.quotes` grid once there are several
-- `forge.js`: the goals, consultations, add-ons and prices (edit `GOALS` / `ADDONS` to change offerings), and the "Send Word to the Forge" form, which sends through Web3Forms (free; key in `FORM_KEY`, set up under information.fitness.forge@gmail.com)
+- `forge.js`: the goals, consultations, add-ons and prices (edit `GOALS` / `ADDONS` to change offerings), and the "Send Word to the Forge" form, which sends to the Supabase function below, with Web3Forms as the backup (free; key in `FORM_KEY`, set up under information.fitness.forge@gmail.com)
 - `site.js`: footer year and current-page highlight in the menu
 - `contact.js`: the Contact page message form (also sends through Web3Forms)
 - `styles.css`: styles
 
 When you change `styles.css`, `site.js` or `forge.js`, bump the `?v=` number on their links in every page. GitHub Pages lets browsers cache files for 10 minutes, so without it a visitor can get a new page with an old script.
 - `CNAME`: custom domain for GitHub Pages
+
+## Plans and new-client forms
+
+All accounts are under information.fitness.forge@gmail.com.
+
+- **Supabase** project "Fitness Forge" (`oonmhcgaqirsyugorsde`, free plan) runs the Edge Function `send-plan` (`supabase/functions/send-plan/index.ts`, deployed by pasting it into the dashboard editor, with "Verify JWT" off). For every plan it emails the inbox; for First-time clients it also emails them the DocuSeal signing link. Plans are saved in `plan_requests` (`supabase/schema.sql`; Row Level Security on, only the function can read it). Its secret `RESEND_API_KEY` is set in the dashboard.
+- **Resend** sends the emails from `hello@fitnessforge.online` (domain verified with DNS records at Namecheap; replies go to the Gmail).
+- **DocuSeal** template "New Client Forms" holds the five forms; signed copies go to the Gmail. Link: https://docuseal.com/d/mrt1gH2r2h9e1A (also in `forge.js` and the function).
+- If the function can't be reached, the site sends the plan through Web3Forms and the email asks the Forge to forward the forms link.
+- Free Supabase projects pause after about a week without activity. `.github/workflows/keep-awake.yml` pings the function twice a week. GitHub stops scheduled workflows after 60 days without commits; re-enable it under Actions if that happens. If the project does pause, restore it from the Supabase dashboard.
 
 ## Photos
 

@@ -1,0 +1,15 @@
+# Supabase pauses free projects after about a week with no activity.
+# This pings the send-plan function twice a week; the ping reads the database once.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: '17 14 * * 1,4'   # Mondays and Thursdays, 14:17 UTC
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping send-plan
+        run: curl -fsS --retry 3 --retry-delay 20 "https://oonmhcgaqirsyugorsde.supabase.co/functions/v1/send-plan?ping=1"
