@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=20">
+  <link rel="stylesheet" href="/styles.css?v=21">
 </head>
 <body>
 
@@ -62,6 +62,14 @@
         </fieldset>
         <ul id="summary-list"></ul>
         <div class="tally" id="tally" hidden></div>
+        <div class="promo" id="promo" hidden>
+          <label class="field-label" for="promo-code">Promo code <span>(optional)</span></label>
+          <div class="promo-row">
+            <input id="promo-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40">
+            <button class="copy" type="button" id="promo-apply">Apply</button>
+          </div>
+          <p class="promo-msg" id="promo-msg" role="status"></p>
+        </div>
 
         <form class="send" id="send" novalidate>
           <label class="field-label" for="send-name">Your name</label>
@@ -101,7 +109,7 @@
   </details>
 </footer>
 
-<script src="/site.js?v=20"></script>
-<script src="/forge.js?v=20"></script>
+<script src="/site.js?v=21"></script>
+<script src="/forge.js?v=21"></script>
 </body>
 </html>

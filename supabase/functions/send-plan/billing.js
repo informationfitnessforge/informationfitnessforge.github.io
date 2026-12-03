@@ -11,7 +11,8 @@
 //   8-14 75%, 15-21 50%, 22 to the end 25%. Constant Flame counts 4 weeks a month.
 // - One-off items (Quick and Standard consults, Personal Forge Training, Testing
 //   the Fire) are charged in full; "starting at" prices and ranges use the lowest price.
-// - The first-time client discount comes off the total.
+// - The first-time client discount comes off the total, then any promo code
+//   (plan.promo: { code, percentOff, amountOff, label }). The total never goes below $0.
 
 export const DISCOUNT = 25;
 const MONTHLY_CONSULTS = ['apprentice'];
@@ -84,13 +85,23 @@ export function charges(plan, now = new Date()) {
     }
   }
   const subtotal = rows.reduce((s, r) => s + r.amount, 0);
-  const discount = plan.firstTime ? Math.min(DISCOUNT, subtotal) : 0;
+  // The first-time discount comes off first, then any promo code; the total never goes below $0.
+  const firstOff = plan.firstTime ? Math.min(DISCOUNT, subtotal) : 0;
+  const afterFirst = subtotal - firstOff;
+  const p = plan.promo;
+  const promoOff = p ? Math.min(afterFirst, (afterFirst * (p.percentOff || 0)) / 100 + (p.amountOff || 0)) : 0;
+  // The row after "Promo Code Applied:" is short, so the wording is shorter when both apply.
+  const parts = [];
+  if (firstOff) parts.push({ desc: p ? 'First-time discount' : 'First-time client discount', rate: `$${DISCOUNT} off` });
+  if (p) parts.push({ desc: p.code, rate: p.label });
   return {
     when,
     period: `${when.month}, Week ${tier.week} (${pct(tier.share)})`,
     rows: rows.slice(0, ROWS.length),
-    discount,
-    total: subtotal - discount,
+    discount: firstOff + promoOff,
+    discountDesc: parts.map((x) => x.desc).join(' + '),
+    discountRate: parts.map((x) => x.rate).join(' + '),
+    total: afterFirst - promoOff,
   };
 }
 
@@ -137,8 +148,8 @@ export async function buildStatement(PDFLib, templateBytes, plan, now = new Date
   });
 
   // "Promo Code Applied:" is printed at the start of the row, so the text starts after it.
-  field(bill.discount ? 'First-time client discount' : '', 152, PROMO[0], COLS.desc[1], PROMO[1], { size: 8.5, bg: GREY });
-  field(bill.discount ? `$${bill.discount} off` : '', COLS.rate[0], PROMO[0], COLS.rate[1], PROMO[1], { size: 8.5, bg: GREY });
+  field(bill.discountDesc, 152, PROMO[0], COLS.desc[1], PROMO[1], { size: 8.5, bg: GREY });
+  field(bill.discountRate, COLS.rate[0], PROMO[0], COLS.rate[1], PROMO[1], { size: 8.5, bg: GREY });
   field(bill.discount ? `-${money(bill.discount)}` : '', COLS.amount[0], PROMO[0], COLS.amount[1], PROMO[1], { bg: GREY, align: 2 });
   field(money(bill.total), COLS.amount[0], TOTAL[0], COLS.amount[1], TOTAL[1], { size: 10, bg: GREY, align: 2, useBold: true });
 

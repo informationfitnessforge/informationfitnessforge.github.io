@@ -142,8 +142,14 @@ const chosen = new Set();
 // First-time clients get $25 off their first consultation; returning clients pay full price.
 const isFirstTime = () => document.querySelector('input[name="client"]:checked').value === 'new';
 
+// A promo code that the Forge has confirmed: { code, percentOff, amountOff, label }.
+let promo = null;
+
 const priceLabel = (c) => (c.from ? `starting at $${c.price}` : `$${c.price}`);
-const money = (min, max) => (min === max ? `$${min}` : `$${min}-${max}`);
+const cents = (n) => (Number.isInteger(n) ? `${n}` : n.toFixed(2));
+const money = (min, max) => (min === max ? `$${cents(min)}` : `$${cents(min)}-${cents(max)}`);
+// What a promo code takes off an amount, never more than the amount itself.
+const promoOff = (v) => (promo ? Math.min(v, (v * promo.percentOff) / 100 + promo.amountOff) : 0);
 
 function renderGoals() {
   goalsEl.innerHTML = GOALS.map((g) => `
@@ -214,18 +220,26 @@ function totals() {
   let max = chosenConsult.price;
   let estimate = chosenConsult.from;
   const ongoing = [];
+  // A percentage promo also applies to weekly and monthly add-ons.
+  const share = promo ? 1 - promo.percentOff / 100 : 1;
   chosen.forEach((key) => {
     const { name, cost } = ADDONS[key];
-    if (cost.every) ongoing.push(`$${cost.min} / ${cost.every} (${name})`);
+    if (cost.every) ongoing.push(`$${cents(cost.min * share)} / ${cost.every} (${name})`);
     else { min += cost.min; max += cost.max; }
     if (cost.min !== cost.max) estimate = true;
   });
+  // The first-time discount comes off first, then any promo code; never below $0.
   const off = isFirstTime() ? DISCOUNT : 0;
+  const lo = Math.max(min - off, 0);
+  const hi = Math.max(max - off, 0);
+  const pLo = promoOff(lo);
+  const pHi = promoOff(hi);
   return {
     estimate,
     discount: off,
+    promo: promo ? money(pLo, pHi) : '',
     subtotal: money(min, max),
-    total: money(Math.max(min - off, 0), Math.max(max - off, 0)),
+    total: money(lo - pLo, hi - pHi),
     ongoing,
   };
 }
@@ -242,8 +256,9 @@ function renderSummary() {
   if (chosenConsult) {
     const t = totals();
     tally.innerHTML = `
-      ${t.discount ? `<div><span>Subtotal</span><span>${t.subtotal}</span></div>
-      <div class="tally-discount"><span>First-time client discount</span><span>-$${t.discount}</span></div>` : ''}
+      ${t.discount || t.promo ? `<div><span>Subtotal</span><span>${t.subtotal}</span></div>` : ''}
+      ${t.discount ? `<div class="tally-discount"><span>First-time client discount</span><span>-$${t.discount}</span></div>` : ''}
+      ${t.promo ? `<div class="tally-discount"><span>Promo ${promo.code} (${promo.label})</span><span>-${t.promo}</span></div>` : ''}
       <div class="tally-total"><span>${t.estimate ? 'Estimated total' : 'Total'}</span><span>${t.total}</span></div>
       ${t.ongoing.length ? `<p class="tally-note">Plus ${t.ongoing.join(' and ')}</p>` : ''}
       ${t.estimate ? '<p class="tally-note">Prices marked "starting at" can change once your plan is set.</p>' : ''}`;
@@ -251,6 +266,7 @@ function renderSummary() {
   } else {
     tally.hidden = true;
   }
+  $('#promo').hidden = !chosenConsult;
 
   $('#send').classList.toggle('ready', !!chosenConsult);
   // The button stays dim until every step is done; clicking it early points to the missing step.
@@ -325,7 +341,11 @@ function planText() {
     `- ${chosenConsult.name} (${priceLabel(chosenConsult)})`,
   ];
   chosen.forEach((key) => lines.push(key === 'none' ? '- No add-ons' : `- ${ADDONS[key].name} (${ADDONS[key].price})`));
-  lines.push(`${t.estimate ? 'Estimated total' : 'Total'}${t.discount ? ' with the first-time client discount' : ''}: ${t.total}`);
+  const typed = $('#promo-code').value.trim();
+  if (promo) lines.push(`Promo code: ${promo.code} (${promo.label})`);
+  else if (typed) lines.push(`Promo code entered but not checked: ${typed}`);
+  const with_ = [t.discount && 'the first-time client discount', promo && 'the promo code'].filter(Boolean).join(' and ');
+  lines.push(`${t.estimate ? 'Estimated total' : 'Total'}${with_ ? ` with ${with_}` : ''}: ${t.total}`);
   if (t.ongoing.length) lines.push(`Plus ${t.ongoing.join(' and ')}`);
   return lines.join('\n');
 }
@@ -386,7 +406,10 @@ form.addEventListener('submit', async (e) => {
       res = await fetch(SEND_PLAN_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, goal: goal.name, plan, about, firstTime, botcheck, items: planItems() }),
+        body: JSON.stringify({
+          name, email, goal: goal.name, plan, about, firstTime, botcheck, items: planItems(),
+          promo: promo ? promo.code : $('#promo-code').value.trim(),
+        }),
       });
     } catch {
       // Supabase couldn't be reached: use the backup below.
@@ -434,6 +457,63 @@ async function sendBackup({ name, email, plan, about, firstTime, botcheck }) {
   const data = await res.json();
   if (!data.success) throw new Error(data.message || 'Send failed');
 }
+
+// Promo codes are checked by the Forge (the send-plan function), so the list of codes isn't in this file.
+const promoInput = $('#promo-code');
+const promoButton = $('#promo-apply');
+const promoMsg = $('#promo-msg');
+
+function promoMessage(text, kind) {
+  promoMsg.textContent = text;
+  promoMsg.className = `promo-msg${kind ? ` ${kind}` : ''}`;
+}
+
+async function applyPromo() {
+  if (promo) {
+    // The button says "Remove" once a code is applied.
+    promo = null;
+    promoInput.disabled = false;
+    promoInput.value = '';
+    promoButton.textContent = 'Apply';
+    promoMessage('');
+    renderSummary();
+    promoInput.focus();
+    return;
+  }
+  const code = promoInput.value.trim();
+  if (!code) { promoMessage('Type your code first.', 'error'); promoInput.focus(); return; }
+  promoButton.disabled = true;
+  promoButton.textContent = 'Checking…';
+  try {
+    const res = await fetch(SEND_PLAN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'promo', code }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error('Check failed');
+    if (data.ok) {
+      promo = data.promo;
+      promoInput.value = promo.code;
+      promoInput.disabled = true;
+      promoMessage(`${promo.code} applied: ${promo.label}`, 'ok');
+    } else {
+      promoMessage("That code isn't valid.", 'error');
+    }
+  } catch {
+    promoMessage("The code couldn't be checked just now. Send your plan anyway and the Forge will apply it.", 'error');
+  } finally {
+    promoButton.disabled = false;
+    promoButton.textContent = promo ? 'Remove' : 'Apply';
+    renderSummary();
+  }
+}
+
+promoButton.addEventListener('click', applyPromo);
+promoInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); applyPromo(); }
+});
+promoInput.addEventListener('input', () => promoMessage(''));
 
 $('#send-again').addEventListener('click', () => {
   $('#send-about').value = '';

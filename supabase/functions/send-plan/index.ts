@@ -80,6 +80,24 @@ async function sendEmail(message: Record<string, unknown>) {
   if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
 }
 
+// Looks up a promo code (table promo_codes). Returns null if it doesn't exist,
+// is switched off, or has passed its end date.
+async function findPromo(raw: unknown) {
+  const code = clip(raw, 40).toUpperCase();
+  if (!code) return null;
+  const { data, error } = await db.from('promo_codes')
+    .select('code, percent_off, amount_off, ends_on, active').eq('code', code).maybeSingle();
+  if (error) throw error;
+  if (!data || !data.active) return null;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
+  if (data.ends_on && data.ends_on < today) return null;
+  const percentOff = Number(data.percent_off) || 0;
+  const amountOff = Number(data.amount_off) || 0;
+  const label = [percentOff ? `${percentOff}% off` : '', amountOff ? `$${amountOff} off` : '']
+    .filter(Boolean).join(' + ') || 'no discount';
+  return { code: data.code as string, percentOff, amountOff, label };
+}
+
 let template: Uint8Array | null = null;
 async function billingTemplate() {
   if (!template) {
@@ -160,6 +178,17 @@ Deno.serve(async (req) => {
   } catch {
     return reply({ ok: false, error: 'Bad request' }, 400, origin);
   }
+  // The tally's "Apply" button checks a promo code on its own.
+  if (body.action === 'promo') {
+    try {
+      const promo = await findPromo(body.code);
+      return reply({ ok: !!promo, promo }, 200, origin);
+    } catch (err) {
+      console.error('Promo check failed', err);
+      return reply({ ok: false, error: 'Could not check the code' }, 500, origin);
+    }
+  }
+
   // The hidden "botcheck" box is only ticked by bots: pretend it worked.
   if (body.botcheck) return reply({ ok: true }, 200, origin);
 
@@ -211,12 +240,27 @@ Deno.serve(async (req) => {
     }
   }
 
+  // A promo code is checked again here, so only real codes reach the bill.
+  let promo: Awaited<ReturnType<typeof findPromo>> = null;
+  let promoNote = '';
+  if (clip(body.promo, 40)) {
+    try {
+      promo = await findPromo(body.promo);
+      promoNote = promo
+        ? `Promo code: ${promo.code} (${promo.label})`
+        : `Promo code "${clip(body.promo, 40)}" was entered but isn't valid; it was not applied.`;
+    } catch (err) {
+      console.error('Promo check failed', err);
+      promoNote = `Promo code "${clip(body.promo, 40)}" could not be checked; apply it by hand if it's real.`;
+    }
+  }
+
   // The filled-in billing statement, for Adam to check and send on.
   const attachments: { filename: string; content: string }[] = [];
   let billNote = '';
   try {
     const { bytes, bill } = await buildStatement(PDFLib, await billingTemplate(), {
-      name, email, firstTime, ...readItems(body.items),
+      name, email, firstTime, promo, ...readItems(body.items),
     });
     const day = new Date().toISOString().slice(0, 10);
     attachments.push({
@@ -231,6 +275,7 @@ Deno.serve(async (req) => {
 
   const inboxText = [
     ...(formsNote ? [formsNote, ''] : []),
+    ...(promoNote ? [promoNote] : []),
     billNote,
     '',
     plan,
@@ -257,6 +302,7 @@ Deno.serve(async (req) => {
 
   const { error } = await db.from('plan_requests').insert({
     name, email, goal, first_time: firstTime, plan, about, ip_hash: ipHash, forms_sent: formsSent,
+    promo_code: promo?.code ?? null,
   });
   if (error) console.error('Saving the plan failed', error);
 

@@ -305,6 +305,22 @@ section { padding: clamp(64px, 10vw, 120px) clamp(16px, 6vw, 80px); }
 .tally-total { padding-top: .5rem; border-top: 1px solid var(--line); font: 700 1.1rem var(--serif); }
 .tally-total span:last-child { color: var(--fire-2); }
 .tally-note { margin: 0; font-size: .78rem; color: var(--muted); }
+/* Promo code box under the tally */
+.promo { display: grid; gap: .35rem; margin: 0 0 1rem; }
+.promo-row { display: flex; gap: .5rem; }
+.promo input {
+  flex: 1; min-width: 0; padding: .5rem .75rem; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--bg-2); color: var(--text);
+  font: 600 .9rem/1.4 var(--sans); letter-spacing: .04em; text-transform: uppercase;
+}
+.promo input:focus { outline: none; border-color: var(--fire); box-shadow: 0 0 0 3px rgba(255, 122, 26, .2); }
+.promo input:disabled { opacity: .8; }
+.promo .copy { padding: .3rem 1rem; }
+.promo .copy:disabled { opacity: .6; cursor: wait; }
+.promo-msg { margin: 0; font-size: .78rem; color: var(--muted); }
+.promo-msg:empty { display: none; }
+.promo-msg.ok { color: var(--fire-2); }
+.promo-msg.error { color: #ff8a6a; }
 #addons-block.lit .block-title, #addons-block.lit .addons-hint { animation: heat .6s ease-out both; }
 #addons-block.lit .addon { animation: strike .5s ease-out both; animation-delay: calc(.15s + var(--i) * .08s); }
 /* First time / Returning switch */
