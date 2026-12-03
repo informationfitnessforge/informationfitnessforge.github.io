@@ -7,8 +7,14 @@
 // provided by Supabase automatically.
 //
 // GET (any query) is a keep-awake ping: it reads the table once and answers {ok}.
+//
+// Every plan email to the inbox also carries a filled-in Client Billing Statement
+// (billing.js). The blank template is "billing-statement.pdf" in the private
+// Storage bucket "templates".
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import * as PDFLib from 'npm:pdf-lib@1.17.1';
+import { buildStatement } from './billing.js';
 
 const INBOX = 'information.fitness.forge@gmail.com';
 const FROM = 'Fitness Forge <hello@fitnessforge.online>';
@@ -72,6 +78,45 @@ async function sendEmail(message: Record<string, unknown>) {
     body: JSON.stringify({ from: FROM, ...message }),
   });
   if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
+}
+
+let template: Uint8Array | null = null;
+async function billingTemplate() {
+  if (!template) {
+    const { data, error } = await db.storage.from('templates').download('billing-statement.pdf');
+    if (error || !data) throw new Error(`Template not found: ${error?.message}`);
+    template = new Uint8Array(await data.arrayBuffer());
+  }
+  return template;
+}
+
+function toBase64(bytes: Uint8Array) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+// What the client picked, as sent by the website: the goal's service, the
+// consultation and the add-ons, with their prices.
+function readItems(items: unknown) {
+  const it = (items && typeof items === 'object' ? items : {}) as Record<string, any>;
+  const num = (v: unknown) => (typeof v === 'number' && isFinite(v) && v >= 0 && v < 100000 ? v : 0);
+  const c = it.consult && typeof it.consult === 'object' ? it.consult : null;
+  return {
+    service: clip(it.service, 100),
+    consult: c && {
+      id: clip(c.id, 40), name: clip(c.name, 100), length: clip(c.length, 100), price: num(c.price), from: c.from === true,
+    },
+    addons: (Array.isArray(it.addons) ? it.addons : []).slice(0, 10).map((a: any) => ({
+      key: clip(a?.key, 40),
+      name: clip(a?.name, 100),
+      cost: {
+        min: num(a?.cost?.min),
+        max: num(a?.cost?.max),
+        every: ['week', 'month'].includes(a?.cost?.every) ? a.cost.every : undefined,
+      },
+    })),
+  };
 }
 
 function clientEmail(firstName: string) {
@@ -166,8 +211,28 @@ Deno.serve(async (req) => {
     }
   }
 
+  // The filled-in billing statement, for Adam to check and send on.
+  const attachments: { filename: string; content: string }[] = [];
+  let billNote = '';
+  try {
+    const { bytes, bill } = await buildStatement(PDFLib, await billingTemplate(), {
+      name, email, firstTime, ...readItems(body.items),
+    });
+    const day = new Date().toISOString().slice(0, 10);
+    attachments.push({
+      filename: `Billing Statement - ${name.replace(/[^\p{L}\p{N} .'-]/gu, '')} - ${day}.pdf`,
+      content: toBase64(bytes),
+    });
+    billNote = `Billing statement attached: $${bill.total.toFixed(2)} (${bill.period}). Check it, edit any amount, and send it to the client.`;
+  } catch (err) {
+    console.error('Billing statement failed', err);
+    billNote = 'The billing statement could not be made this time; please fill one in by hand.';
+  }
+
   const inboxText = [
     ...(formsNote ? [formsNote, ''] : []),
+    billNote,
+    '',
     plan,
     '',
     'A bit about me and my goals:',
@@ -182,6 +247,7 @@ Deno.serve(async (req) => {
       reply_to: email,
       subject: `Forge Interest: ${goal || 'New plan'}`,
       text: inboxText,
+      ...(attachments.length ? { attachments } : {}),
     });
   } catch (err) {
     console.error('Inbox email failed', err);

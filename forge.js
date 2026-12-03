@@ -330,6 +330,16 @@ function planText() {
   return lines.join('\n');
 }
 
+// What was picked, with prices, for the billing statement the Forge receives.
+function planItems() {
+  const { id, name, length, price, from } = chosenConsult;
+  return {
+    service: goal.service,
+    consult: { id, name, length, price, from },
+    addons: [...chosen].map((key) => ({ key, name: ADDONS[key].name, cost: ADDONS[key].cost })),
+  };
+}
+
 function setStatus(text, isError) {
   status.innerHTML = text;
   status.classList.toggle('error', !!isError);
@@ -376,7 +386,7 @@ form.addEventListener('submit', async (e) => {
       res = await fetch(SEND_PLAN_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, goal: goal.name, plan, about, firstTime, botcheck }),
+        body: JSON.stringify({ name, email, goal: goal.name, plan, about, firstTime, botcheck, items: planItems() }),
       });
     } catch {
       // Supabase couldn't be reached: use the backup below.
