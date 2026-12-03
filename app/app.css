@@ -1,0 +1,118 @@
+/* The Forge app. Colours and fonts come from /styles.css. */
+body { padding: 1.2rem .8rem 3rem; }
+[hidden] { display: none !important; }
+
+.app {
+  max-width: 460px; margin: 0 auto; border-radius: 22px; overflow: hidden;
+  border: 1px solid var(--line); background: var(--bg-2); box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
+  display: flex; flex-direction: column; min-height: 680px;
+}
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .9rem 1rem; background: var(--card); border-bottom: 1px solid var(--line); }
+.topbar .brand { font-size: 1.05rem; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--bg-2); }
+.seg button { flex: 1; border: 0; background: none; color: var(--muted); font: 600 .84rem var(--sans); padding: .45rem .8rem; cursor: pointer; white-space: nowrap; }
+.seg button.on { background: var(--fire); color: #1a0d05; }
+.topbar .seg button { padding: .25rem .65rem; font-size: .76rem; }
+.signed { padding: .45rem 1rem; font-size: .74rem; color: var(--muted); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: .6rem; }
+.plain { border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; padding: 0; }
+.screen { flex: 1; padding: 1rem; }
+.tabbar { display: flex; border-top: 1px solid var(--line); background: var(--card); position: sticky; bottom: 0; }
+.tabbar button { flex: 1; border: 0; background: none; color: var(--muted); padding: .7rem .4rem .8rem; cursor: pointer; font: 600 .8rem var(--sans); display: grid; justify-items: center; gap: .15rem; }
+.tabbar button svg { width: 22px; height: 22px; }
+.tabbar button.on { color: var(--fire); }
+
+h2.screen-title { font-size: 1.25rem; margin: 0 0 .2rem; }
+.sub { margin: 0 0 1rem; font-size: .84rem; color: var(--muted); }
+.center { text-align: center; }
+.card { padding: .9rem; border-radius: 12px; background: var(--card); border: 1px solid var(--line); margin-bottom: .8rem; }
+.card h3 { font: 700 1rem var(--serif); margin: 0; }
+.card.compact { padding: .7rem .9rem; }
+.wide { width: 100%; text-align: center; }
+.btn:disabled { opacity: .45; box-shadow: none; transform: none; cursor: not-allowed; }
+.section-label { margin: 1.4rem 0 .5rem; font-size: .72rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--fire); }
+.toast { margin: .7rem 0; padding: .6rem .8rem; border-radius: 10px; background: #1f2a17; border: 1px solid #3f5a2a; color: #cfe8b5; font-size: .84rem; }
+.toast.error { background: #2a1512; border-color: #6b2a1f; color: #ffb9a8; }
+.link-btn { margin-top: .5rem; border: 0; background: none; color: var(--fire-2); font: 600 .8rem var(--sans); padding: 0; cursor: pointer; }
+.link-btn.quiet { color: var(--muted); font-weight: 500; }
+
+/* Sign-in forms */
+.form { display: grid; gap: .8rem; margin-bottom: .8rem; }
+.form label { display: grid; gap: .3rem; font-size: .84rem; color: var(--muted); }
+.form input, .set input, .field input, .comment textarea {
+  width: 100%; padding: .55rem .7rem; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg-2); color: var(--text); font: .95rem var(--sans);
+}
+.form input:focus, .set input:focus, .field input:focus, .comment textarea:focus { outline: none; border-color: var(--fire); box-shadow: 0 0 0 3px rgba(255, 122, 26, .2); }
+
+/* Workout */
+.ex-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.target { font-size: .8rem; color: var(--fire-2); white-space: nowrap; }
+.ex-note { margin: .25rem 0 .1rem; font-size: .8rem; color: var(--muted); font-style: italic; }
+.last { margin: 0 0 .5rem; font-size: .76rem; color: var(--muted); }
+.set { display: grid; grid-template-columns: 3.2rem 1fr 1fr 2.4rem; gap: .4rem; align-items: center; margin-top: .35rem; }
+.set > span { font-size: .78rem; color: var(--muted); }
+.set label { position: relative; display: block; }
+.set input { padding: .45rem 2.2rem .45rem .55rem; font-size: .9rem; }
+.set label i, .field label i { position: absolute; right: .55rem; top: 50%; transform: translateY(-50%); font: normal .72rem var(--sans); color: var(--muted); pointer-events: none; }
+.set .bw { font-size: .8rem; color: var(--muted); text-align: center; }
+.tick { width: 2.4rem; height: 2.2rem; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-2); color: var(--muted); cursor: pointer; font: 700 1rem var(--sans); }
+.tick.on { background: var(--fire); border-color: var(--fire); color: #1a0d05; }
+.set.done input { border-color: #5a3a22; color: var(--fire-2); }
+.progress { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; margin: .2rem 0 1rem; }
+.progress div { height: 100%; background: linear-gradient(90deg, var(--ember), var(--fire-2)); transition: width .2s; }
+
+/* History and notes */
+.hist-date { display: flex; justify-content: space-between; gap: .5rem; font-size: .86rem; font-weight: 600; }
+.hist-date span { color: var(--muted); font-weight: 500; }
+.hist-rows { margin: .45rem 0 0; display: grid; gap: .15rem; font-size: .8rem; }
+.hist-rows div { display: flex; justify-content: space-between; gap: .6rem; }
+.hist-rows b { font-weight: 500; color: var(--muted); }
+.hist-rows span { text-align: right; }
+.note { margin-top: .6rem; padding: .55rem .7rem; border-radius: 10px; background: #26150b; border-left: 3px solid var(--fire); font-size: .84rem; white-space: pre-wrap; }
+.note strong { color: var(--fire-2); font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; display: block; white-space: normal; }
+.comment { margin-top: .6rem; display: grid; gap: .4rem; }
+.comment textarea { min-height: 3.6rem; resize: vertical; font-size: .9rem; }
+.comment div { display: flex; justify-content: flex-end; gap: .8rem; align-items: center; }
+.unseen { display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; background: var(--fire); margin-right: .35rem; vertical-align: middle; }
+
+/* Weight */
+.field { display: flex; gap: .5rem; align-items: center; }
+.field label { position: relative; flex: 1; }
+.field label i { right: .7rem; font-size: .8rem; }
+.field .copy { padding: .5rem 1.1rem; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: .8rem 0; }
+.stat { padding: .6rem .5rem; border-radius: 10px; background: var(--card); border: 1px solid var(--line); text-align: center; }
+.stat small { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.stat b { font: 700 1.05rem var(--serif); }
+.stat b.down { color: #9fd17a; }
+.chart { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font: 10px var(--sans); }
+.entry { display: flex; justify-content: space-between; align-items: baseline; font-size: .88rem; }
+.entry span { color: var(--muted); font-size: .8rem; }
+
+/* The Forgemaster's client list */
+.client { display: flex; align-items: center; gap: .8rem; width: 100%; text-align: left; cursor: pointer; color: var(--text); font: inherit; }
+.client:hover { border-color: var(--fire); }
+.avatar { flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center; background: #26150b; border: 1px solid var(--fire); color: var(--fire-2); font: 700 .95rem var(--serif); }
+.client-main { flex: 1; min-width: 0; }
+.client-main b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.client-main span { display: block; font-size: .78rem; color: var(--muted); }
+.badge { flex: none; padding: .15rem .5rem; border-radius: 999px; background: var(--fire); color: #1a0d05; font: 700 .7rem var(--sans); }
+.back { border: 0; background: none; color: var(--fire-2); font: 600 .84rem var(--sans); padding: 0; margin-bottom: .6rem; cursor: pointer; }
+.subtabs { margin: .2rem 0 1rem; }
+.plan-list { margin: .4rem 0 0; padding-left: 1.1rem; font-size: .84rem; color: var(--muted); }
+
+/* On a phone, and when opened from the home screen, the app fills the screen. */
+@media (max-width: 480px) {
+  body { padding: 0; }
+  .app { border-radius: 0; border: 0; min-height: 100vh; min-height: 100dvh; box-shadow: none; }
+  .topbar { padding-top: max(.9rem, env(safe-area-inset-top)); }
+  .tabbar { padding-bottom: env(safe-area-inset-bottom); }
+  .set { grid-template-columns: 2.8rem 1fr 1fr 2.3rem; }
+}
+@media (display-mode: standalone) {
+  body { padding: 0; }
+  .app { max-width: none; border-radius: 0; border: 0; min-height: 100dvh; box-shadow: none; }
+  .topbar { padding-top: max(.9rem, env(safe-area-inset-top)); }
+  .tabbar { padding-bottom: env(safe-area-inset-bottom); }
+}

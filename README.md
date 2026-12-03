@@ -25,6 +25,16 @@ All accounts are under information.fitness.forge@gmail.com.
 - If the function can't be reached, the site sends the plan through Web3Forms and the email asks the Forge to forward the forms link.
 - Free Supabase projects pause after about a week without activity. `.github/workflows/keep-awake.yml` pings the function twice a week. GitHub stops scheduled workflows after 60 days without commits; re-enable it under Actions if that happens. If the project does pause, restore it from the Supabase dashboard.
 
+## The Forge app (`app/`)
+
+Clients sign in at `fitnessforge.online/app/` (not linked from the site yet) to log the workout Adam gave them and their weight; Adam sees every client and can leave a note on any workout or weigh-in. It can be added to a phone's home screen (`manifest.webmanifest`, `icon-*.png`).
+
+- **Sign-in** is Supabase Auth, invitation only: Supabase -> Authentication -> Users -> Add user -> Send invitation. The invite and password-reset emails go through Resend (Authentication -> Emails -> SMTP Settings). New sign-ups are turned off.
+- **Data** is in `supabase/app.sql`: `profiles` (one per account, with `role` client / coach / admin and `unit` lb / kg), `plans` (the workout; everyone gets `full-body-a` for now), `workouts`, `weigh_ins`. Row Level Security lets clients see only their own entries; coaches and admins see everyone's and leave notes through `set_note`.
+- **Make someone the Forgemaster or an admin** in Supabase -> SQL Editor: `update public.profiles set role = 'coach' where email = '...';`
+- `app.js` holds the project's publishable key, which is meant to be public: the database rules decide what it can do. When you change `app.js` or `app.css`, bump their `?v=` in `app/index.html`.
+- `preview/app/` is the older clickable mockup with sample data.
+
 ## Photos
 
 Free to use: openly licensed via Wikimedia Commons, or under the Unsplash license (all credited in the site footer):
