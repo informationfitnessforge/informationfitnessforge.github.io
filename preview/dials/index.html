@@ -122,6 +122,14 @@
           <label><input type="radio" name="client" value="returning"><span>Returning</span></label>
         </fieldset>
         <div class="tally" id="tally"></div>
+        <div class="promo" id="promo">
+          <label class="field-label" for="promo-code">Promo code <span>(optional)</span></label>
+          <div class="promo-row">
+            <input id="promo-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40">
+            <button class="copy" type="button" id="promo-apply">Apply</button>
+          </div>
+          <p class="promo-msg" id="promo-msg" role="status"></p>
+        </div>
         <button class="btn btn-fire disabled" type="button" aria-disabled="true">Preview only</button>
         <p class="summary-note">In the real version, this sends your plan to the Forge, like today.</p>
       </aside>
@@ -220,13 +228,81 @@ function render() {
   const monthly = chosen.reduce((s, c) => s + c.price, 0);
   const firstTime = document.querySelector('input[name="client"]:checked').value === 'new';
   const off = firstTime ? Math.min(DISCOUNT, monthly) : 0;
+  // A promo code comes off after the first-time discount, like on The Forge today; never below $0.
+  const codeOff = (v) => (promo ? Math.min(v, (v * promo.percentOff) / 100 + promo.amountOff) : 0);
+  const first = monthly - off;
+  const pFirst = codeOff(first);
+  const pMonthly = codeOff(monthly);
+  const firstTotal = first - pFirst;
+  const later = monthly - pMonthly;
   document.getElementById('tally').innerHTML = `
-    ${off ? `<div><span>Monthly total</span><span>$${monthly}</span></div>
-    <div class="tally-discount"><span>First-time client discount</span><span>-$${off}</span></div>` : ''}
-    <div class="tally-total"><span>${off ? 'First month' : 'Per month'}</span><span>$${monthly - off}</span></div>
-    ${off ? `<p class="tally-note">Then $${monthly} a month. Pro-rated if you start mid-month.</p>`
+    ${off || promo ? `<div><span>Monthly total</span><span>$${cents(monthly)}</span></div>` : ''}
+    ${off ? `<div class="tally-discount"><span>First-time client discount</span><span>-$${off}</span></div>` : ''}
+    ${promo ? `<div class="tally-discount"><span>Promo ${promo.code} (${promo.label})</span><span>-$${cents(pFirst)}</span></div>` : ''}
+    <div class="tally-total"><span>${off ? 'First month' : 'Per month'}</span><span>$${cents(firstTotal)}</span></div>
+    ${off ? `<p class="tally-note">Then $${cents(later)} a month${promo ? ' with your code' : ''}. Pro-rated if you start mid-month.</p>`
           : '<p class="tally-note">Pro-rated if you start mid-month.</p>'}`;
 }
+
+const cents = (n) => (Number.isInteger(n) ? `${n}` : n.toFixed(2));
+
+// Promo codes are checked by the Forge's real code list (read only: nothing is sent).
+const SEND_PLAN_URL = 'https://oonmhcgaqirsyugorsde.supabase.co/functions/v1/send-plan';
+let promo = null;
+const promoInput = document.getElementById('promo-code');
+const promoButton = document.getElementById('promo-apply');
+const promoMsg = document.getElementById('promo-msg');
+
+function promoMessage(text, kind) {
+  promoMsg.textContent = text;
+  promoMsg.className = `promo-msg${kind ? ` ${kind}` : ''}`;
+}
+
+async function applyPromo() {
+  if (promo) {
+    promo = null;
+    promoInput.disabled = false;
+    promoInput.value = '';
+    promoButton.textContent = 'Apply';
+    promoMessage('');
+    render();
+    promoInput.focus();
+    return;
+  }
+  const code = promoInput.value.trim();
+  if (!code) { promoMessage('Type your code first.', 'error'); promoInput.focus(); return; }
+  promoButton.disabled = true;
+  promoButton.textContent = 'Checking…';
+  try {
+    const res = await fetch(SEND_PLAN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'promo', code }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error('Check failed');
+    if (data.ok) {
+      promo = data.promo;
+      promoInput.value = promo.code;
+      promoInput.disabled = true;
+      promoMessage(`${promo.code} applied: ${promo.label}`, 'ok');
+    } else {
+      promoMessage("That code isn't valid.", 'error');
+    }
+  } catch {
+    promoMessage("The code couldn't be checked just now.", 'error');
+  } finally {
+    promoButton.disabled = false;
+    promoButton.textContent = promo ? 'Remove' : 'Apply';
+    render();
+  }
+}
+
+promoButton.addEventListener('click', applyPromo);
+promoInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); applyPromo(); }
+});
+promoInput.addEventListener('input', () => promoMessage(''));
 
 let swiped = false;
 reelsEl.addEventListener('click', (e) => {
