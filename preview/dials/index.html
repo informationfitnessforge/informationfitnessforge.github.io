@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- A hidden mockup of monthly plans with slot-machine dials. Not linked from the site. -->
+  <meta name="robots" content="noindex, nofollow">
+  <title>Forge your month (preview) · Fitness Forge</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=21">
+  <style>
+    .preview-flag {
+      max-width: 1180px; margin: 0 auto 1.6rem; padding: .7rem 1rem; border-radius: 10px;
+      border: 1px dashed var(--fire); background: #1f1209; color: var(--fire-2);
+      font-size: .86rem; text-align: center;
+    }
+    .machine {
+      display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.5rem;
+      max-width: 1180px; margin: 0 auto; align-items: start;
+    }
+    /* The cabinet that holds the reels */
+    .cabinet {
+      padding: 1.4rem 1.2rem 1.2rem; border-radius: 18px;
+      background: linear-gradient(180deg, #2a170c, #140d09);
+      border: 1px solid #5a341b;
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, .6), 0 18px 50px rgba(255, 90, 10, .12);
+    }
+    .cabinet-title { text-align: center; font: 700 1.05rem var(--serif); letter-spacing: .14em; text-transform: uppercase; color: var(--fire-2); margin: 0 0 1rem; }
+    .reels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }
+    .reel { display: grid; gap: .45rem; justify-items: stretch; align-content: start; }
+    .reel-label { margin: 0; text-align: center; font-size: .72rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--fire); }
+    .reel-arrow {
+      border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2); color: var(--fire-2);
+      font: 600 .8rem var(--sans); padding: .3rem; cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .reel-arrow:hover { border-color: var(--fire); background: #26150b; }
+    .reel-arrow:disabled { opacity: .3; cursor: default; }
+    .reel-window {
+      --h: 90px;
+      position: relative; height: calc(var(--h) * 3); overflow: hidden; border-radius: 12px;
+      background: linear-gradient(180deg, #0b0705 0%, #1a120d 30%, #1a120d 70%, #0b0705 100%);
+      border: 1px solid #4a3526; cursor: grab; touch-action: none; outline: none;
+    }
+    .reel-window:focus-visible { box-shadow: 0 0 0 2px var(--fire-2); }
+    /* The pay line: the middle slot is the pick */
+    .reel-window::after {
+      content: ''; position: absolute; left: 4px; right: 4px; top: var(--h); height: var(--h);
+      border: 1px solid var(--fire); border-radius: 10px; box-shadow: var(--glow); pointer-events: none;
+    }
+    .reel-window::before {
+      content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background: linear-gradient(180deg, rgba(11, 7, 5, .85), transparent 30%, transparent 70%, rgba(11, 7, 5, .85));
+    }
+    .reel-strip { list-style: none; margin: 0; padding: 0; transition: transform .45s cubic-bezier(.2, 1.3, .4, 1); }
+    .reel-item {
+      height: var(--h); overflow: hidden; display: grid; place-content: center; text-align: center; gap: .1rem; padding: 0 .4rem;
+      color: var(--muted); transition: color .3s;
+    }
+    .reel-item.on { color: var(--text); }
+    .reel-name { font: 700 .84rem/1.15 var(--serif); }
+    .reel-item.on .reel-name { color: var(--fire-2); }
+    .reel-price { font-size: .82rem; font-weight: 600; }
+    .reel-note { font-size: .7rem; opacity: .8; }
+    .reel-desc { margin: 0; min-height: 2.6em; text-align: center; font-size: .78rem; color: var(--muted); line-height: 1.35; }
+    .cabinet-hint { margin: 1rem 0 0; text-align: center; font-size: .8rem; color: var(--muted); }
+
+    .payout .tally-row { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+    .payout .tally-row span:first-child { color: var(--muted); }
+    .payout .tally-row span:last-child { color: var(--fire-2); white-space: nowrap; }
+    .payout .tally-row b { color: var(--text); font-weight: 600; }
+    .payout .tally { margin: .9rem 0 1rem; }
+    .payout .btn.disabled { cursor: not-allowed; }
+    @media (max-width: 1000px) {
+      .machine { grid-template-columns: 1fr; }
+      .summary.payout { position: static; }
+    }
+    @media (max-width: 640px) {
+      .reels { grid-template-columns: 1fr 1fr; gap: 1rem .7rem; }
+      .reel-window { --h: 86px; }
+      .cabinet { padding: 1.1rem .8rem 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="/">Fitness<span>Forge</span></a>
+  <nav>
+    <a href="/forge/">The Forge</a>
+    <a href="/about/">About</a>
+    <a href="/testimonials/">Testimonials</a>
+    <a href="/contact/">Contact</a>
+  </nav>
+</header>
+
+<main>
+  <section class="forge page-top">
+    <p class="preview-flag"><strong>Preview only.</strong> A mockup of monthly plans with sample prices. Nothing on this page is sent.</p>
+
+    <div class="section-head">
+      <p class="eyebrow">The Forge</p>
+      <h1>Forge your month</h1>
+      <p>Turn each dial to build your month with the Forgemaster: choose your service, how many consults, and how closely you'd like to be kept on track.</p>
+    </div>
+
+    <div class="machine">
+      <div class="cabinet">
+        <p class="cabinet-title">Turn the dials</p>
+        <div class="reels" id="reels"></div>
+        <p class="cabinet-hint">Use the arrows, swipe, or tap the option above or below.</p>
+      </div>
+
+      <aside class="summary payout">
+        <h3>Your month</h3>
+        <div id="picks"></div>
+        <fieldset class="client-type" id="client-type">
+          <legend>Have you worked with the Forge before?</legend>
+          <label><input type="radio" name="client" value="new" checked><span>First time <small>$25 off</small></span></label>
+          <label><input type="radio" name="client" value="returning"><span>Returning</span></label>
+        </fieldset>
+        <div class="tally" id="tally"></div>
+        <button class="btn btn-fire disabled" type="button" aria-disabled="true">Preview only</button>
+        <p class="summary-note">In the real version, this sends your plan to the Forge, like today.</p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>© <span class="year"></span> Fitness Forge</p>
+</footer>
+
+<script src="/site.js?v=21"></script>
+<script>
+// Sample prices only: Adam will set the real ones.
+const REELS = [
+  {
+    label: 'Service', start: 2,
+    items: [
+      { name: 'Diet', price: 40, note: 'per month', desc: 'Nutrition coaching: meal structure, targets and habits.' },
+      { name: 'Exercise', price: 40, note: 'per month', desc: 'Strength and conditioning: your training program.' },
+      { name: 'Diet + Exercise', price: 70, note: 'per month', desc: 'Both, planned together for the best version of you.' },
+    ],
+  },
+  {
+    label: 'Consults', start: 1,
+    items: [
+      { name: '1 a month', price: 100, note: '$100 each', desc: 'One one-hour consult this month.' },
+      { name: '2 a month', price: 190, note: '$95 each', desc: 'Every other week.' },
+      { name: '3 a month', price: 270, note: '$90 each', desc: 'Most weeks of the month.' },
+      { name: '4 a month', price: 340, note: '$85 each', desc: 'Every week: the best value per consult.' },
+    ],
+  },
+  {
+    label: 'Check-ins', start: 2,
+    items: [
+      { name: 'None', price: 0, note: '', desc: 'Just your consults.' },
+      { name: 'Every 2 weeks', price: 20, note: 'per month', desc: 'A quick email or call between consults.' },
+      { name: 'Weekly', price: 40, note: 'per month', desc: 'Constant Flame: weekly progress check-ins.' },
+    ],
+  },
+  {
+    label: 'On-call', start: 0,
+    items: [
+      { name: 'None', price: 0, note: '', desc: 'Questions wait for your next consult or check-in.' },
+      { name: 'Email support', price: 60, note: 'per month', desc: 'Email questions any time, answered within a day.' },
+      { name: 'Forgemaster Access', price: 250, note: 'per month', desc: 'Instant messaging, replies in 1-2 hours, 8am to 8pm.' },
+    ],
+  },
+];
+const DISCOUNT = 25;
+const picks = REELS.map((r) => r.start);
+
+const reelsEl = document.getElementById('reels');
+reelsEl.innerHTML = REELS.map((r, i) => `
+  <div class="reel" data-i="${i}">
+    <p class="reel-label">${r.label}</p>
+    <button class="reel-arrow" type="button" data-step="-1" aria-label="Previous ${r.label}">&#9650;</button>
+    <div class="reel-window" tabindex="0" role="spinbutton" aria-label="${r.label}">
+      <ul class="reel-strip">${r.items.map((it, j) => `
+        <li class="reel-item" data-j="${j}">
+          <span class="reel-name">${it.name}</span>
+          <span class="reel-price">${it.price ? `$${it.price}` : 'Included'}</span>
+          ${it.note ? `<span class="reel-note">${it.note}</span>` : ''}
+        </li>`).join('')}
+      </ul>
+    </div>
+    <button class="reel-arrow" type="button" data-step="1" aria-label="Next ${r.label}">&#9660;</button>
+    <p class="reel-desc"></p>
+  </div>`).join('');
+
+function turn(i, j) {
+  const r = REELS[i];
+  picks[i] = Math.max(0, Math.min(r.items.length - 1, j));
+  render();
+}
+
+function render() {
+  document.querySelectorAll('.reel').forEach((el, i) => {
+    const j = picks[i];
+    const it = REELS[i].items[j];
+    const h = el.querySelector('.reel-item').offsetHeight;
+    // The pick sits in the middle slot of the window.
+    el.querySelector('.reel-strip').style.transform = `translateY(${(1 - j) * h}px)`;
+    el.querySelectorAll('.reel-item').forEach((li, k) => li.classList.toggle('on', k === j));
+    el.querySelector('[data-step="-1"]').disabled = j === 0;
+    el.querySelector('[data-step="1"]').disabled = j === REELS[i].items.length - 1;
+    el.querySelector('.reel-desc').textContent = it.desc;
+    const win = el.querySelector('.reel-window');
+    win.setAttribute('aria-valuetext', `${it.name}, ${it.price ? `$${it.price} a month` : 'included'}`);
+  });
+
+  const chosen = REELS.map((r, i) => ({ label: r.label, ...r.items[picks[i]] }));
+  document.getElementById('picks').innerHTML = chosen.map((c) => `
+    <div class="tally-row"><span>${c.label}: <b>${c.name}</b></span><span>${c.price ? `$${c.price}` : '$0'}</span></div>`).join('');
+
+  const monthly = chosen.reduce((s, c) => s + c.price, 0);
+  const firstTime = document.querySelector('input[name="client"]:checked').value === 'new';
+  const off = firstTime ? Math.min(DISCOUNT, monthly) : 0;
+  document.getElementById('tally').innerHTML = `
+    ${off ? `<div><span>Monthly total</span><span>$${monthly}</span></div>
+    <div class="tally-discount"><span>First-time client discount</span><span>-$${off}</span></div>` : ''}
+    <div class="tally-total"><span>${off ? 'First month' : 'Per month'}</span><span>$${monthly - off}</span></div>
+    ${off ? `<p class="tally-note">Then $${monthly} a month. Pro-rated if you start mid-month.</p>`
+          : '<p class="tally-note">Pro-rated if you start mid-month.</p>'}`;
+}
+
+let swiped = false;
+reelsEl.addEventListener('click', (e) => {
+  if (swiped) { swiped = false; return; }
+  const reel = e.target.closest('.reel');
+  if (!reel) return;
+  const i = Number(reel.dataset.i);
+  const arrow = e.target.closest('.reel-arrow');
+  if (arrow) return turn(i, picks[i] + Number(arrow.dataset.step));
+  const item = e.target.closest('.reel-item');
+  if (item) turn(i, Number(item.dataset.j));
+});
+
+document.querySelectorAll('.reel-window').forEach((win) => {
+  const i = Number(win.closest('.reel').dataset.i);
+  win.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp') { e.preventDefault(); turn(i, picks[i] - 1); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); turn(i, picks[i] + 1); }
+  });
+  win.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (Math.abs(e.deltaY) > 4) turn(i, picks[i] + Math.sign(e.deltaY));
+  }, { passive: false });
+  // Swipe up or down to turn the dial.
+  let startY = null;
+  win.addEventListener('pointerdown', (e) => { startY = e.clientY; });
+  win.addEventListener('pointerup', (e) => {
+    if (startY === null) return;
+    const dy = e.clientY - startY;
+    startY = null;
+    if (Math.abs(dy) > 20) {
+      swiped = true; // so the click that follows a swipe doesn't also pick an item
+      turn(i, picks[i] + (dy < 0 ? 1 : -1));
+    }
+  });
+});
+
+document.getElementById('client-type').addEventListener('change', render);
+window.addEventListener('resize', render);
+render();
+</script>
+</body>
+</html>
