@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- A hidden mockup of booking requests. Not linked from the site; nothing is sent. -->
+  <meta name="robots" content="noindex, nofollow">
+  <title>Book your consult (preview) · Fitness Forge</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=21">
+  <style>
+    .preview-flag {
+      max-width: 1100px; margin: 0 auto 1.6rem; padding: .7rem 1rem; border-radius: 10px;
+      border: 1px dashed var(--fire); background: #1f1209; color: var(--fire-2);
+      font-size: .86rem; text-align: center;
+    }
+    .booking { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.5rem; max-width: 1100px; margin: 0 auto; align-items: start; }
+    .panel { padding: 1.4rem; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+    .panel h2 { font-size: 1.2rem; margin: 0 0 .9rem; }
+    .step-label { margin: 1.2rem 0 .5rem; font-size: .72rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--fire); }
+    .step-label:first-of-type { margin-top: 0; }
+    .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .chip {
+      border: 1px solid var(--line); border-radius: 999px; background: var(--bg-2); color: var(--text);
+      font: 500 .86rem var(--sans); padding: .45rem .9rem; cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .chip:hover { border-color: var(--fire); }
+    .chip.on { border-color: var(--fire); background: #26150b; color: var(--fire-2); box-shadow: 0 0 12px rgba(255, 122, 26, .2); }
+    .days { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: .5rem; }
+    .day {
+      display: grid; gap: .05rem; justify-items: center; padding: .55rem .3rem; border-radius: 10px;
+      border: 1px solid var(--line); background: var(--bg-2); color: var(--text); font: inherit; cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .day small { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    .day b { font: 700 1.05rem var(--serif); }
+    .day span { font-size: .72rem; color: var(--muted); }
+    .day:hover { border-color: var(--fire); }
+    .day.on { border-color: var(--fire); background: #26150b; box-shadow: var(--glow); }
+    .day.on b { color: var(--fire-2); }
+    .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: .45rem; }
+    .time {
+      padding: .5rem .3rem; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-2);
+      color: var(--text); font: 500 .86rem var(--sans); cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .time:hover:not(:disabled) { border-color: var(--fire); }
+    .time.on { border-color: var(--fire); background: #26150b; color: var(--fire-2); box-shadow: 0 0 12px rgba(255, 122, 26, .25); }
+    .time:disabled { opacity: .35; text-decoration: line-through; cursor: not-allowed; }
+    .hint { margin: .5rem 0 0; font-size: .78rem; color: var(--muted); }
+    .fields { display: grid; gap: .35rem; }
+    .fields input {
+      width: 100%; padding: .6rem .75rem; border-radius: 8px; border: 1px solid var(--line);
+      background: var(--bg-2); color: var(--text); font: .9rem/1.5 var(--sans);
+    }
+    .fields input:focus { outline: none; border-color: var(--fire); box-shadow: 0 0 0 3px rgba(255, 122, 26, .2); }
+    .pick { padding: .8rem .9rem; border-radius: 10px; background: var(--bg-2); border: 1px solid var(--line); font-size: .92rem; }
+    .pick b { color: var(--fire-2); }
+    .pick.empty { color: var(--muted); font-style: italic; }
+    .summary-side .btn { width: 100%; text-align: center; margin-top: 1rem; }
+    .summary-side .summary-note { margin-top: .6rem; }
+
+    /* The emails, shown as they'd look in an inbox */
+    .flow { max-width: 1100px; margin: 2.5rem auto 0; }
+    .flow[hidden] { display: none; }
+    .flow > h2 { font-size: 1.5rem; text-align: center; margin-bottom: .3rem; }
+    .flow > p { text-align: center; color: var(--muted); margin: 0 auto 1.5rem; max-width: 640px; }
+    .emails { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .email { border-radius: 12px; overflow: hidden; border: 1px solid #ead9c8; background: #fffaf5; color: #2a1d16; font: 15px/1.55 Georgia, serif; }
+    .email-head { padding: .7rem .9rem; background: #f3e7dc; border-bottom: 1px solid #ead9c8; font: 12px/1.5 var(--sans); color: #6b5548; }
+    .email-head b { color: #2a1d16; }
+    .email-step { display: inline-block; margin-bottom: .25rem; padding: .1rem .5rem; border-radius: 999px; background: #d9611e; color: #fff; font: 600 11px var(--sans); }
+    .email-body { padding: 1rem .95rem 1.1rem; }
+    .email-body p { margin: 0 0 .7rem; }
+    .email-body .brand-line { margin: 0 0 .5rem; color: #c2571a; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+    .email-when { padding: .6rem .7rem; border-radius: 8px; background: #f6ece2; font: 600 14px/1.4 var(--sans); color: #2a1d16; margin-bottom: .8rem; }
+    .email-buttons { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .email-btn {
+      display: inline-block; border: 0; border-radius: 999px; padding: .5rem 1.05rem; cursor: pointer;
+      font: 600 14px var(--sans); background: #d9611e; color: #fff;
+    }
+    .email-btn.alt { background: #fff; color: #9a3b10; border: 1px solid #d9611e; }
+    .email-btn.done { outline: 3px solid rgba(217, 97, 30, .35); }
+    .email-btn:disabled { cursor: default; }
+    .email .tiny { font: 12px/1.45 var(--sans); color: #7d6657; margin: .7rem 0 0; }
+    .email.dim { opacity: .45; }
+    .waiting { font: italic 13px var(--sans); color: #7d6657; }
+    .flow-reset { display: block; margin: 1.4rem auto 0; }
+
+    @media (max-width: 960px) {
+      .booking { grid-template-columns: 1fr; }
+      .emails { grid-template-columns: 1fr; max-width: 520px; margin: 0 auto; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="/">Fitness<span>Forge</span></a>
+  <nav>
+    <a href="/forge/">The Forge</a>
+    <a href="/about/">About</a>
+    <a href="/testimonials/">Testimonials</a>
+    <a href="/contact/">Contact</a>
+  </nav>
+</header>
+
+<main>
+  <section class="forge page-top">
+    <p class="preview-flag"><strong>Preview only.</strong> A mockup of booking requests with sample times. Nothing on this page is sent.</p>
+
+    <div class="section-head">
+      <p class="eyebrow">The Forge</p>
+      <h1>Book your consult</h1>
+      <p>Choose a day and time that suits you. The Forgemaster will confirm your request by email.</p>
+    </div>
+
+    <div class="booking">
+      <div class="panel">
+        <p class="step-label">1. Consult length</p>
+        <div class="chips" id="lengths"></div>
+
+        <p class="step-label">2. Choose a day</p>
+        <div class="days" id="days"></div>
+
+        <p class="step-label">3. Choose a time <span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted)">(Montréal time)</span></p>
+        <div class="times" id="times"></div>
+        <p class="hint">Crossed-out times are already booked or requested.</p>
+      </div>
+
+      <aside class="panel summary-side">
+        <h2>Your request</h2>
+        <div class="pick empty" id="pick">Choose a day and time.</div>
+        <div class="fields">
+          <p class="step-label">4. Your details</p>
+          <label class="field-label" for="b-name">Your name</label>
+          <input id="b-name" type="text" autocomplete="name" value="Test Client">
+          <label class="field-label" for="b-email">Your email</label>
+          <input id="b-email" type="email" autocomplete="email" value="client@example.com">
+        </div>
+        <button class="btn btn-fire" id="request" type="button">Request this time</button>
+        <p class="summary-note">In this preview, nothing is sent: the emails appear below instead.</p>
+      </aside>
+    </div>
+
+    <div class="flow" id="flow" hidden>
+      <h2>What happens next</h2>
+      <p>These are the emails each person would get. Try Adam's <b>Confirm</b> or <b>Decline</b> button.</p>
+      <div class="emails">
+        <article class="email">
+          <div class="email-head">
+            <span class="email-step">1 · Right away</span><br>
+            <b>To:</b> Fitness Forge (Adam)<br>
+            <b>Subject:</b> Booking request: <span class="f-name"></span>, <span class="f-short"></span>
+          </div>
+          <div class="email-body">
+            <p class="brand-line">Fitness Forge</p>
+            <p><b class="f-name"></b> (<span class="f-email"></span>) would like to book:</p>
+            <div class="email-when"><span class="f-length"></span><br><span class="f-when"></span></div>
+            <div class="email-buttons">
+              <button class="email-btn" type="button" id="confirm">Confirm</button>
+              <button class="email-btn alt" type="button" id="decline">Decline</button>
+            </div>
+            <p class="tiny">One tap is all it takes. The time stays held until you answer.</p>
+          </div>
+        </article>
+
+        <article class="email" id="email-2">
+          <div class="email-head">
+            <span class="email-step">2 · When Adam answers</span><br>
+            <b>To:</b> <span class="f-name"></span><br>
+            <b>Subject:</b> <span id="e2-subject">Waiting for Adam…</span>
+          </div>
+          <div class="email-body" id="e2-body"><p class="waiting">Press Confirm or Decline in Adam's email to see this one.</p></div>
+        </article>
+
+        <article class="email" id="email-3">
+          <div class="email-head">
+            <span class="email-step">3 · 24 hours before</span><br>
+            <b>To:</b> <span class="f-name"></span><br>
+            <b>Subject:</b> Reminder: your consult tomorrow
+          </div>
+          <div class="email-body" id="e3-body"><p class="waiting">Sent automatically once a booking is confirmed.</p></div>
+        </article>
+      </div>
+      <button class="copy copy-wide flow-reset" type="button" id="again">Try another time</button>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>© <span class="year"></span> Fitness Forge</p>
+</footer>
+
+<script src="/site.js?v=21"></script>
+<script>
+// Sample settings: Adam's days (Fri, Sat, Sun, Mon), 9:00 to 17:00, booked up to 3 weeks ahead, 24 hours' notice.
+const OPEN_DAYS = [5, 6, 0, 1];
+const OPEN = 9, CLOSE = 17;
+const WEEKS_AHEAD = 3;
+// The consult lengths on The Forge today.
+const LENGTHS = [
+  { name: 'Consult', minutes: 30 },
+  { name: 'Consult', minutes: 45 },
+  { name: 'Consult', minutes: 60 },
+  { name: 'Consult', minutes: 90 },
+];
+
+const $ = (s) => document.querySelector(s);
+let length = LENGTHS[2];
+let day = null;
+let time = null;
+
+const fmtDay = (d, opts) => d.toLocaleDateString('en-CA', opts);
+const fmtTime = (mins) => {
+  const h = Math.floor(mins / 60), m = mins % 60;
+  const h12 = ((h + 11) % 12) + 1;
+  return `${h12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+};
+
+// The open days from tomorrow on (24 hours' notice).
+const days = [];
+for (let i = 1; i <= WEEKS_AHEAD * 7; i++) {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + i);
+  if (OPEN_DAYS.includes(d.getDay())) days.push(d);
+}
+
+// Some sample times already taken, so the mockup looks lived-in.
+function taken(d, start, mins) {
+  const seed = d.getDate() * 7 + d.getMonth() * 3;
+  const busy = [[(seed % 4) + 9, 60], [((seed * 3) % 5) + 12, 60]].map(([h, len]) => [h * 60, h * 60 + len]);
+  return busy.some(([a, b]) => start < b && start + mins > a);
+}
+
+function renderLengths() {
+  $('#lengths').innerHTML = LENGTHS.map((l, i) =>
+    `<button class="chip${l === length ? ' on' : ''}" type="button" data-i="${i}">${l.minutes} minutes</button>`).join('');
+}
+
+function renderDays() {
+  $('#days').innerHTML = days.map((d, i) => `
+    <button class="day${day === d ? ' on' : ''}" type="button" data-i="${i}">
+      <small>${fmtDay(d, { weekday: 'short' })}</small>
+      <b>${d.getDate()}</b>
+      <span>${fmtDay(d, { month: 'short' })}</span>
+    </button>`).join('');
+}
+
+function renderTimes() {
+  if (!day) { $('#times').innerHTML = '<p class="hint" style="margin:0">Choose a day first.</p>'; return; }
+  const slots = [];
+  for (let t = OPEN * 60; t + length.minutes <= CLOSE * 60; t += 30) slots.push(t);
+  $('#times').innerHTML = slots.map((t) => `
+    <button class="time${t === time ? ' on' : ''}" type="button" data-t="${t}" ${taken(day, t, length.minutes) ? 'disabled' : ''}>${fmtTime(t)}</button>`).join('');
+}
+
+function whenText() {
+  return `${fmtDay(day, { weekday: 'long', month: 'long', day: 'numeric' })}, ${fmtTime(time)} to ${fmtTime(time + length.minutes)}`;
+}
+
+function renderPick() {
+  const pick = $('#pick');
+  if (day && time !== null) {
+    pick.classList.remove('empty');
+    pick.innerHTML = `<b>${length.name}</b> (${length.minutes} min)<br>${whenText()}`;
+  } else {
+    pick.classList.add('empty');
+    pick.textContent = day ? 'Now choose a time.' : 'Choose a day and time.';
+  }
+}
+
+function render() { renderLengths(); renderDays(); renderTimes(); renderPick(); }
+
+$('#lengths').addEventListener('click', (e) => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  length = LENGTHS[b.dataset.i];
+  if (time !== null && (taken(day, time, length.minutes) || time + length.minutes > CLOSE * 60)) time = null;
+  render();
+});
+$('#days').addEventListener('click', (e) => {
+  const b = e.target.closest('.day'); if (!b) return;
+  day = days[b.dataset.i]; time = null; render();
+});
+$('#times').addEventListener('click', (e) => {
+  const b = e.target.closest('.time'); if (!b || b.disabled) return;
+  time = Number(b.dataset.t); render();
+});
+
+$('#request').addEventListener('click', () => {
+  if (!day || time === null) {
+    $('#pick').innerHTML = 'Choose a day and time first.';
+    $('#pick').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  const name = $('#b-name').value.trim() || 'Test Client';
+  const first = name.split(/\s+/)[0];
+  document.querySelectorAll('.f-name').forEach((el) => { el.textContent = name; });
+  document.querySelectorAll('.f-email').forEach((el) => { el.textContent = $('#b-email').value.trim() || 'client@example.com'; });
+  document.querySelectorAll('.f-length').forEach((el) => { el.textContent = `${length.name} (${length.minutes} min)`; });
+  document.querySelectorAll('.f-when').forEach((el) => { el.textContent = whenText(); });
+  document.querySelectorAll('.f-short').forEach((el) => { el.textContent = `${fmtDay(day, { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtTime(time)}`; });
+  $('#flow').dataset.first = first;
+  resetAnswer();
+  $('#flow').hidden = false;
+  $('#flow').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+function resetAnswer() {
+  ['#confirm', '#decline'].forEach((s) => { $(s).disabled = false; $(s).classList.remove('done'); });
+  $('#e2-subject').textContent = 'Waiting for Adam…';
+  $('#e2-body').innerHTML = '<p class="waiting">Press Confirm or Decline in Adam\'s email to see this one.</p>';
+  $('#e3-body').innerHTML = '<p class="waiting">Sent automatically once a booking is confirmed.</p>';
+  $('#email-3').classList.remove('dim');
+}
+
+function answer(confirmed) {
+  const first = $('#flow').dataset.first;
+  $('#confirm').disabled = $('#decline').disabled = true;
+  $(confirmed ? '#confirm' : '#decline').classList.add('done');
+  const when = `<div class="email-when">${length.name} (${length.minutes} min)<br>${whenText()}</div>`;
+  if (confirmed) {
+    $('#e2-subject').textContent = 'Your consult is confirmed';
+    $('#e2-body').innerHTML = `
+      <p class="brand-line">Fitness Forge</p>
+      <p>Hi ${first}, your consult with the Forgemaster is confirmed:</p>${when}
+      <div class="email-buttons"><button class="email-btn" type="button" disabled>Add to my calendar</button></div>
+      <p class="tiny">Need to change it? Reply to this email at least 24 hours before.</p>`;
+    $('#e3-body').innerHTML = `
+      <p class="brand-line">Fitness Forge</p>
+      <p>Hi ${first}, a quick reminder that your consult is tomorrow:</p>${when}
+      <p class="tiny">Need to reschedule? Reply to this email. Please arrive or connect on time: after 15 minutes, a consult counts as missed.</p>`;
+  } else {
+    $('#e2-subject').textContent = 'Please choose another time';
+    $('#e2-body').innerHTML = `
+      <p class="brand-line">Fitness Forge</p>
+      <p>Hi ${first}, unfortunately the time you asked for doesn't work:</p>${when}
+      <div class="email-buttons"><button class="email-btn" type="button" disabled>Choose another time</button></div>
+      <p class="tiny">The button opens the booking page again.</p>`;
+    $('#e3-body').innerHTML = '<p class="waiting">No reminder: the request was declined.</p>';
+    $('#email-3').classList.add('dim');
+  }
+}
+$('#confirm').addEventListener('click', () => answer(true));
+$('#decline').addEventListener('click', () => answer(false));
+$('#again').addEventListener('click', () => {
+  $('#flow').hidden = true; time = null; render();
+  document.querySelector('.booking').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+render();
+</script>
+</body>
+</html>
