@@ -26,6 +26,9 @@ create table if not exists public.profiles (
   created_at  timestamptz not null default now()
 );
 
+-- When the client was last emailed about a note (only the send-plan function sets it).
+alter table public.profiles add column if not exists note_email_at timestamptz;
+
 create table if not exists public.workouts (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null references public.profiles (id) on delete cascade default auth.uid(),

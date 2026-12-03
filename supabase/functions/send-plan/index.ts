@@ -208,21 +208,21 @@ async function sendNoteEmail(req: Request, body: Record<string, unknown>) {
   const { data: entry } = await db.from(table).select('*').eq('id', entryId).maybeSingle();
   if (!entry?.coach_note) return { status: 404, body: { ok: false, error: 'No note found' } };
 
-  // If this client already got a note email in the last half hour, they'll see this one in the app.
-  const since = new Date(Date.now() - NOTE_QUIET_MINUTES * 60_000).toISOString();
-  const recent = await Promise.all(['workouts', 'weigh_ins'].map((t) =>
-    db.from(t).select('id', { count: 'exact', head: true })
-      .eq('user_id', entry.user_id).neq('id', entryId).not('coach_note', 'is', null).gte('note_at', since)));
-  if (recent.some((r) => (r.count ?? 0) > 0)) return { status: 200, body: { ok: true, emailed: false, reason: 'recent' } };
-
-  const { data: client } = await db.from('profiles').select('email, name').eq('id', entry.user_id).maybeSingle();
+  const { data: client } = await db.from('profiles').select('email, name, note_email_at').eq('id', entry.user_id).maybeSingle();
   if (!client) return { status: 404, body: { ok: false, error: 'Client not found' } };
+
+  // If this client was already emailed about a note in the last half hour, they'll see this one in the app.
+  const quietSince = Date.now() - NOTE_QUIET_MINUTES * 60_000;
+  if (client.note_email_at && new Date(client.note_email_at).getTime() > quietSince) {
+    return { status: 200, body: { ok: true, emailed: false, reason: 'recent' } };
+  }
   const when = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', weekday: 'long', month: 'long', day: 'numeric' })
     .format(kind === 'workout' ? new Date(entry.done_at) : new Date(`${entry.measured_on}T12:00:00Z`));
   const what = kind === 'workout' ? `your workout from ${when}` : `your weigh-in from ${when}`;
   const firstName = (client.name || '').split(/\s+/)[0] || 'there';
   const { text, html } = noteEmail(firstName, what, entry.coach_note);
   await sendEmail({ to: [client.email], reply_to: INBOX, subject: 'Adam left you a note', text, html });
+  await db.from('profiles').update({ note_email_at: new Date().toISOString() }).eq('id', entry.user_id);
   return { status: 200, body: { ok: true, emailed: true } };
 }
 
