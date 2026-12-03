@@ -8,6 +8,7 @@ const SUPABASE_URL = 'https://oonmhcgaqirsyugorsde.supabase.co';
 // The publishable (public) key: safe in a web page, because Row Level Security decides what it can do.
 const SUPABASE_KEY = 'sb_publishable_F6cKmLjGdQrCRbbqYae3Bw_GPIPcY2f';
 const APP_URL = `${location.origin}/app/`;
+const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/send-plan`; // emails a client about a new note
 const LB_PER_KG = 2.20462;
 
 // After an invite or password-reset email, the link brings a one-time session in the address.
@@ -188,6 +189,25 @@ async function openClient(id) {
     }
   } catch (e) {
     say(friendly(e), true); S.screen = 'coach'; S.client = null; render();
+  }
+}
+
+// Asks the send-plan function to email the client about a new note. Returns what to tell Adam.
+async function emailNote(kind, entry) {
+  const first = (S.client?.name || '').split(' ')[0] || 'Your client';
+  try {
+    const { data } = await sb.auth.getSession();
+    const res = await fetch(FUNCTION_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token}` },
+      body: JSON.stringify({ action: 'note', kind, entry }),
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || !out.ok) throw new Error(out.error || res.status);
+    return out.emailed ? `Note sent. ${first} gets an email about it.` : `Note sent. ${first} already got an email in the last half hour, so they'll see this one in the app.`;
+  } catch (e) {
+    console.error('Note email failed', e);
+    return `Note saved. ${first} will see it in the app (the email didn't go out).`;
   }
 }
 
@@ -546,8 +566,12 @@ $('#screen').addEventListener('click', (e) => {
       const { error } = await sb.rpc('set_note', { kind, entry: id, note });
       if (error) throw error;
       const entry = (kind === 'workout' ? S.cWorkouts : S.cWeighIns).find((x) => x.id === id);
+      const isNew = !entry.coach_note && note;
       entry.coach_note = note || null; entry.seen = true;
-      S.editing = null; say(''); render();
+      S.editing = null;
+      // A new note (not an edit) emails the client.
+      say(isNew ? await emailNote(kind, id) : ''); render();
+      if (isNew) document.querySelector('.toast')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
   } else if (t.id === 'retry') {
     loadedFor = null; sb.auth.getSession().then(({ data }) => onSession(data.session));

@@ -6,6 +6,9 @@
 // Secrets: RESEND_API_KEY (set by hand). SUPABASE_URL and the service key are
 // provided by Supabase automatically.
 //
+// POST {action: 'promo'} checks a promo code. POST {action: 'note'} comes from the Forge
+// app (signed in as coach or admin) and emails the client that Adam left them a note.
+//
 // GET (any query) is a keep-awake ping: it reads the table once and answers {ok}.
 //
 // Every plan email to the inbox also carries a filled-in Client Billing Statement
@@ -46,7 +49,7 @@ function cors(origin: string) {
   return {
     'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'content-type',
+    'Access-Control-Allow-Headers': 'content-type, authorization',
     Vary: 'Origin',
   };
 }
@@ -162,6 +165,67 @@ Fitness Forge`;
   return { text, html };
 }
 
+// ---------- The Forge app: email a client when Adam leaves a note ----------
+
+const APP_URL = 'https://fitnessforge.online/app/';
+const NOTE_QUIET_MINUTES = 30; // several notes in a row send one email
+
+function noteEmail(firstName: string, what: string, note: string) {
+  const text = `Hi ${firstName},
+
+Adam left you a note on ${what}:
+
+"${note}"
+
+See it in the Forge app: ${APP_URL}
+
+Fitness Forge`;
+  const para = 'font-size:17px;line-height:1.55';
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f6f1ec;font-family:Georgia,serif;color:#2a1d16">
+<div style="max-width:520px;margin:0 auto;background:#fffaf5;border-radius:12px;padding:28px;border:1px solid #ead9c8">
+<p style="margin:0 0 6px;color:#c2571a;font:600 12px/1.4 Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase">Fitness Forge</p>
+<p style="${para}">Hi ${escapeHtml(firstName)},</p>
+<p style="${para}">Adam left you a note on ${escapeHtml(what)}:</p>
+<p style="${para};margin:18px 0;padding:12px 16px;background:#f6ece2;border-left:3px solid #d9611e;border-radius:6px;white-space:pre-wrap">${escapeHtml(note)}</p>
+<p style="text-align:center;margin:26px 0"><a href="${APP_URL}" style="display:inline-block;background:#d9611e;color:#fff;text-decoration:none;font:600 16px Arial,sans-serif;padding:13px 26px;border-radius:999px">Open the Forge app</a></p>
+<p style="font:13px/1.5 Arial,sans-serif;color:#7d6657;margin-bottom:0">You get this email when Adam leaves a note on one of your entries.</p>
+</div></body></html>`;
+  return { text, html };
+}
+
+// Called by the app right after the Forgemaster saves a new note, with their sign-in token.
+async function sendNoteEmail(req: Request, body: Record<string, unknown>) {
+  const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const { data: auth } = token ? await db.auth.getUser(token) : { data: { user: null } };
+  if (!auth?.user) return { status: 401, body: { ok: false, error: 'Not signed in' } };
+  const { data: writer } = await db.from('profiles').select('role').eq('id', auth.user.id).maybeSingle();
+  if (!writer || !['coach', 'admin'].includes(writer.role)) return { status: 403, body: { ok: false, error: 'Not allowed' } };
+
+  const kind = body.kind === 'weigh_in' ? 'weigh_in' : body.kind === 'workout' ? 'workout' : null;
+  const entryId = clip(body.entry, 40);
+  if (!kind || !entryId) return { status: 400, body: { ok: false, error: 'Bad request' } };
+  const table = kind === 'workout' ? 'workouts' : 'weigh_ins';
+  const { data: entry } = await db.from(table).select('*').eq('id', entryId).maybeSingle();
+  if (!entry?.coach_note) return { status: 404, body: { ok: false, error: 'No note found' } };
+
+  // If this client already got a note email in the last half hour, they'll see this one in the app.
+  const since = new Date(Date.now() - NOTE_QUIET_MINUTES * 60_000).toISOString();
+  const recent = await Promise.all(['workouts', 'weigh_ins'].map((t) =>
+    db.from(t).select('id', { count: 'exact', head: true })
+      .eq('user_id', entry.user_id).neq('id', entryId).not('coach_note', 'is', null).gte('note_at', since)));
+  if (recent.some((r) => (r.count ?? 0) > 0)) return { status: 200, body: { ok: true, emailed: false, reason: 'recent' } };
+
+  const { data: client } = await db.from('profiles').select('email, name').eq('id', entry.user_id).maybeSingle();
+  if (!client) return { status: 404, body: { ok: false, error: 'Client not found' } };
+  const when = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', weekday: 'long', month: 'long', day: 'numeric' })
+    .format(kind === 'workout' ? new Date(entry.done_at) : new Date(`${entry.measured_on}T12:00:00Z`));
+  const what = kind === 'workout' ? `your workout from ${when}` : `your weigh-in from ${when}`;
+  const firstName = (client.name || '').split(/\s+/)[0] || 'there';
+  const { text, html } = noteEmail(firstName, what, entry.coach_note);
+  await sendEmail({ to: [client.email], reply_to: INBOX, subject: 'Adam left you a note', text, html });
+  return { status: 200, body: { ok: true, emailed: true } };
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('origin') ?? '';
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
@@ -186,6 +250,16 @@ Deno.serve(async (req) => {
     } catch (err) {
       console.error('Promo check failed', err);
       return reply({ ok: false, error: 'Could not check the code' }, 500, origin);
+    }
+  }
+
+  if (body.action === 'note') {
+    try {
+      const r = await sendNoteEmail(req, body);
+      return reply(r.body, r.status, origin);
+    } catch (err) {
+      console.error('Note email failed', err);
+      return reply({ ok: false, error: 'Email failed' }, 502, origin);
     }
   }
 
