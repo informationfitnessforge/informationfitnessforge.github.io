@@ -1,5 +1,6 @@
 # Supabase pauses free projects after about a week with no activity.
 # This pings the send-plan function twice a week; the ping reads the database once.
+# It tries for about 10 minutes and prints each answer, so a failure shows why.
 name: Keep Supabase awake
 
 on:
@@ -12,4 +13,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping send-plan
-        run: curl -fsS --retry 3 --retry-delay 20 "https://oonmhcgaqirsyugorsde.supabase.co/functions/v1/send-plan?ping=1"
+        run: |
+          for try in 1 2 3 4 5 6; do
+            code=$(curl -s -o answer.txt -w '%{http_code}' --max-time 60 \
+              "https://oonmhcgaqirsyugorsde.supabase.co/functions/v1/send-plan?ping=1" || true)
+            echo "Try $try: HTTP $code $(head -c 300 answer.txt 2>/dev/null)"
+            [ "$code" = "200" ] && exit 0
+            sleep 90
+          done
+          echo "::error::Supabase didn't answer. Check the project in the Supabase dashboard (it may be paused or having an outage)."
+          exit 1
